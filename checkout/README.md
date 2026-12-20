@@ -96,3 +96,50 @@ Tous les montants sont des `int` en **centimes**. Les classes `Line` et certaine
 - **Tests paramétrés** : les promotions, l'arrondi au poids et les points se prêtent bien à `@CsvSource`.
 - **Mocks** : `Scale`, `PaymentTerminal` et `ReceiptPrinter` sont du matériel. Remplacez-les par des mocks Mockito (`when(...).thenReturn(...)`, `verify`, `verifyNoInteractions`, `ArgumentCaptor`). Pour la date, utilisez `Clock.fixed(...)`.
 - **Mutation** : quand vos tests passent, lancez PIT. Un mutant survivant est souvent une borne non testée.
+
+## 10 Bugs corrigés
+
+Pour chaque bug : d'abord le test rouge (`BUG:`), puis la correction qui le fait passer au vert (`FIX:`).
+
+### 1. Money : montant négatif mal affiché
+- **BUG:** `MoneyTest.formatsAmounts` : `Money.format(-180)` donne `"-1,-80 €"` au lieu de `"-1,80 €"` (le reste `%` garde le signe moins).
+- **FIX:** on met le signe à part et on travaille avec `Math.abs(cents)`.
+
+### 2. Product : prix à 0 accepté
+- **BUG:** `ProductTest.prixZero` : `new Product("123", "Yaourt", 0, false)` ne lève pas d'exception alors que le prix doit être strictement positif.
+- **FIX:** la condition `price < 0` devient `price <= 0`.
+
+### 3. SecondHalfPrice : une paire de trop
+- **BUG:** `SecondHalfPriceTest.troisTablettesUneSeuleReduc` et `uneTablettePasDeReduc` : avec 3 unités on compte 2 paires, et avec 1 unité on compte 1 paire.
+- **FIX:** `(quantity + 1) / 2` devient `quantity / 2`.
+
+### 4. Checkout : total négatif
+- **BUG:** `CheckoutTest.totalJamaisNegatifQuandOnVideLePanier` : on applique un coupon puis on annule l'article, le total vaut -5,00 €.
+- **FIX:** dans `total()`, si le total est négatif on renvoie 0.
+
+### 5. Points : arrondi vers le bas
+- **BUG:** `ReceiptTest.pointsSurLeTicket` : pour 3,65 € on obtient 3 points au lieu de 4 (un point par euro **entamé**).
+- **FIX:** `pointsEarned()` calcule `(total + 99) / 100` au lieu de `/ 100`.
+
+### 6. Paiement refusé : ticket imprimé quand même
+- **BUG:** `ReceiptTest.paiementRefusePasDeTicket` : l'imprimante est appelée alors que la carte est refusée.
+- **FIX:** dans `pay()`, on appelle d'abord le terminal, et on imprime seulement si le paiement est accepté.
+
+### 7. Paiement : le terminal est débité du sous-total
+- **BUG:** `PaiementTest.terminalChargesTheTotal` : avec un coupon de 5 € sur 15 €, le terminal est débité de 15 € au lieu de 10 €.
+- **FIX:** `terminal.charge(subtotal())` devient `terminal.charge(total)`.
+
+### 8. Paiement refusé : points crédités quand même
+- **BUG:** `PaiementTest.refusedPaymentGivesNoPoints` : la carte fidélité gagne des points alors que le paiement est refusé.
+- **FIX:** les points sont ajoutés seulement après un paiement accepté.
+
+### 9. Points calculés sur le sous-total
+- **BUG:** `PaiementTest.pointsAreOnTheTotal` : 15 € avec un coupon de 5 € donne 15 points au lieu de 10.
+- **FIX:** `pointsEarned()` utilise `total()` au lieu de `subtotal()`.
+
+### 10. Panier vide : on peut payer
+- **BUG:** `PaiementTest.cannotPayEmptyBasket` : `pay()` sur un panier vide ne lève pas d'exception et appelle le terminal.
+- **FIX:** au début de `pay()`, si `lines` est vide on lève une `IllegalStateException`, avant d'appeler le terminal.
+
+
+Corentin VYNCKE ESGI3 AL

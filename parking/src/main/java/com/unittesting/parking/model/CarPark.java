@@ -39,13 +39,13 @@ public class CarPark {
 
     /** A car arrives. If there is a free space: prints a ticket and opens the barrier. Otherwise nothing. */
     public Optional<Ticket> enter() {
-        entryBarrier.open();
-        if (occupied > capacity) {
+        if (occupied >= capacity) {
             return Optional.empty();
         }
         Ticket ticket = new Ticket(occupied + 1, now());
         occupied++;
         printer.print(ticket);
+        entryBarrier.open();
         return Optional.of(ticket);
     }
 
@@ -57,7 +57,8 @@ public class CarPark {
         if (ticket.isPaid() && Duration.between(ticket.paidAt(), now()).compareTo(TIME_TO_LEAVE) < 0) {
             return 0;
         }
-        return tariff.price(ticket.entry(), now());
+        int reste = tariff.price(ticket.entry(), now()) - ticket.amountPaid();
+        return Math.max(reste, 0);
     }
 
     /**
@@ -69,14 +70,19 @@ public class CarPark {
             throw new IllegalStateException("Ticket already used");
         }
         int amount = amountDue(ticket);
-        boolean accepted = terminal.charge(amount) || amount == 0;
+        if (amount > 0) {
+            boolean accepted = terminal.charge(amount);
+            if (!accepted) {
+                return false;
+            }
+        }
         ticket.recordPayment(amount, now());
-        return accepted;
+        return true;
     }
 
     /** Sells an exit pass for a lost ticket (flat fee). Empty if the payment is refused. */
     public Optional<Ticket> lostTicket() {
-        terminal.charge(Tariff.DAILY_CAP);
+        terminal.charge(Tariff.LOST_TICKET);
         Ticket pass = new Ticket(nextNumber++, now());
         pass.recordPayment(Tariff.LOST_TICKET, now());
         return Optional.of(pass);
@@ -84,10 +90,11 @@ public class CarPark {
 
     /** At the exit: opens if nothing is due, then frees the space. A ticket works only once. */
     public boolean exit(Ticket ticket) {
-        if (amountDue(ticket) > 0) {
+        if (ticket.isUsed() || amountDue(ticket) > 0) {
             return false;
         }
         ticket.markUsed();
+        occupied--;
         exitBarrier.open();
         return true;
     }

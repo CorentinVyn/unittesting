@@ -7,8 +7,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * One customer at the self-checkout: scanned items, promotions, coupons, loyalty points and payment.
- * Talks to the outside world only through Catalogue, Scale, PaymentTerminal, ReceiptPrinter and Clock.
+ * One customer at the self-checkout: scanned items, promotions, coupons,
+ * loyalty points and payment.
+ * Talks to the outside world only through Catalogue, Scale, PaymentTerminal,
+ * ReceiptPrinter and Clock.
  */
 public class Checkout {
 
@@ -23,11 +25,11 @@ public class Checkout {
     private final Clock clock;
     private final List<Line> lines = new ArrayList<>();
     private final List<Coupon> coupons = new ArrayList<>();
-    private int loyaltyPoints = -1;   // -1: no loyalty card
+    private int loyaltyPoints = -1; // -1: no loyalty card
     private boolean paid;
 
     public Checkout(Catalogue catalogue, List<Promotion> promotions, Scale scale,
-                    PaymentTerminal terminal, ReceiptPrinter printer, Clock clock) {
+            PaymentTerminal terminal, ReceiptPrinter printer, Clock clock) {
         this.catalogue = catalogue;
         this.promotions = promotions;
         this.scale = scale;
@@ -38,7 +40,8 @@ public class Checkout {
 
     /**
      * Scans a barcode. Units of the same product go on the same line.
-     * A weighed product reads the scale (minus the tray) and always makes a new line.
+     * A weighed product reads the scale (minus the tray) and always makes a new
+     * line.
      */
     public void scan(String code) {
         Product product = catalogue.find(code)
@@ -73,7 +76,10 @@ public class Checkout {
         }
     }
 
-    /** Adds a coupon if it is valid today, the subtotal reaches its minimum, and it was not used yet. */
+    /**
+     * Adds a coupon if it is valid today, the subtotal reaches its minimum, and it
+     * was not used yet.
+     */
     public boolean applyCoupon(Coupon coupon) {
         requireOpen();
         LocalDate today = LocalDate.now(clock);
@@ -86,9 +92,13 @@ public class Checkout {
         return true;
     }
 
-    public void scanLoyaltyCard(int currentPoints) { loyaltyPoints = currentPoints; }
+    public void scanLoyaltyCard(int currentPoints) {
+        loyaltyPoints = currentPoints;
+    }
 
-    public int subtotal() { return lines.stream().mapToInt(Line::amount).sum(); }
+    public int subtotal() {
+        return lines.stream().mapToInt(Line::amount).sum();
+    }
 
     /** Promotions first (in order), then coupons. */
     public List<Discount> discounts() {
@@ -106,29 +116,40 @@ public class Checkout {
     /** Subtotal minus all discounts, never below 0. */
     public int total() {
         int total = subtotal() - discounts().stream().mapToInt(Discount::amount).sum();
+        if (total < 0) {
+            return 0;
+        }
         return total;
     }
 
     /** One point per started euro of the total (0,01 € to 1,00 € = 1 point). */
     public int pointsEarned() {
-        return subtotal() / 100;
+        // un point par euro entame, calcule sur le total (apres remises)
+        return (total() + 99) / 100;
     }
 
     /**
-     * Pays the total by card. If the terminal accepts: prints the receipt, credits the points,
+     * Pays the total by card. If the terminal accepts: prints the receipt, credits
+     * the points,
      * and closes the checkout. If it refuses: nothing else happens.
      */
     public boolean pay() {
         requireOpen();
-        int total = total();
-        printer.print(new Receipt(List.copyOf(lines), discounts(), total, pointsEarned()));
-        if (hasLoyaltyCard()) {
-            loyaltyPoints += pointsEarned();
+        // panier vide : on ne sollicite pas le terminal
+        if (lines.isEmpty()) {
+            throw new IllegalStateException("Empty basket");
         }
-        if (!terminal.charge(subtotal())) {
+        int total = total();
+        // on debite le total (remises comprises), et on s'arrete si c'est refuse
+        if (!terminal.charge(total)) {
             return false;
         }
+        // paiement accepte : ticket, puis points
         int earned = pointsEarned();
+        printer.print(new Receipt(List.copyOf(lines), discounts(), total, earned));
+        if (hasLoyaltyCard()) {
+            loyaltyPoints += earned;
+        }
         paid = true;
         return true;
     }
@@ -139,9 +160,23 @@ public class Checkout {
         }
     }
 
-    public boolean isPaid() { return paid; }
-    public boolean hasLoyaltyCard() { return loyaltyPoints >= 0; }
-    public int loyaltyPoints() { return loyaltyPoints; }
-    public List<Line> lines() { return Collections.unmodifiableList(lines); }
-    public List<Coupon> coupons() { return Collections.unmodifiableList(coupons); }
+    public boolean isPaid() {
+        return paid;
+    }
+
+    public boolean hasLoyaltyCard() {
+        return loyaltyPoints >= 0;
+    }
+
+    public int loyaltyPoints() {
+        return loyaltyPoints;
+    }
+
+    public List<Line> lines() {
+        return Collections.unmodifiableList(lines);
+    }
+
+    public List<Coupon> coupons() {
+        return Collections.unmodifiableList(coupons);
+    }
 }

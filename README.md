@@ -41,3 +41,5 @@ Vous aurez besoin de :
 - **JaCoCo** (couverture) et **PIT** (tests de mutation), déjà configurés dans chaque `pom.xml`.
 
 Certains bugs se voient en cliquant dans l'application, d'autres seulement avec un test. Ne vous arrêtez pas quand l'application « a l'air de marcher » : arrêtez-vous quand tous les bugs annoncés sont prouvés et corrigés.
+
+Corentin VYNCKE ESGI3 AL

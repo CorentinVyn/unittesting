@@ -81,5 +81,52 @@ Tous les montants sont des `int` en **centimes**. Les dates sont des `ZonedDateT
 
 - **Tests paramétrés** : le tarif est fait pour `@CsvSource` (entrée ; sortie ; prix attendu). Testez chaque borne : 15 minutes, l'heure pile, 20:00, 08:00, 24 heures.
 - **Mocks** : barrières, imprimante et terminal sont du matériel. Vérifiez avec Mockito ce que le parking leur demande (`verify`, `times`, `never`, `verifyNoInteractions`).
-- **Horloge** : `CarPark` lit l'heure dans une `Clock`. Écrivez une petite horloge de test que vous pouvez avancer (une classe qui hérite de `Clock`), en fuseau `Europe/Paris` pour tester le changement d'heure.
+- **Horloge** : `CarPark` lit l'heure dans une `Clock`. Écrivez une petite horloge de test que vous pouvez advance (une classe qui hérite de `Clock`), en fuseau `Europe/Paris` pour tester le changement d'heure.
 - **Mutation** : quand vos tests passent, lancez PIT.
+
+## 10 Bugs corrigés 
+
+Pour chaque bug : d'abord le test rouge (`BUG:`), puis la correction qui le fait passer au vert (`FIX:`).
+Pour advance l'heure dans les tests, on utilise une petite horloge de test : `HorlogeDeTest` (elle hérite de `Clock`).
+
+### 1. Money : un seul chiffre de centimes
+- **BUG:** `MoneyTest.alwaysTwoDigitsForCents` : `Money.format(5)` donne `"0,5 €"` et `Money.format(100)` donne `"1,0 €"`.
+- **FIX:** on utilise `String.format("%d,%02d €", ...)` pour avoir toujours deux chiffres.
+
+### 2. Entrée : une voiture de trop dans un parking complet
+- **BUG:** `CarParkTest.fullCarParkGivesNoTicket` : avec une capacité de 1, la 2e voiture reçoit quand même un ticket.
+- **FIX:** la condition `occupied > capacity` devient `occupied >= capacity`.
+
+### 3. Entrée : la barrière s'ouvre même si c'est complet
+- **BUG:** `CarParkTest.fullCarParkBarrierStaysClosed` : la barrière d'entrée s'ouvre 2 fois alors que seule la 1re voiture peut entrer.
+- **FIX:** `entryBarrier.open()` est déplacé à la fin de `enter()`, après la vérification des places.
+
+### 4. Sortie : la place n'est pas libérée
+- **BUG:** `CarParkTest.exitFreesTheSpace` : après la sortie de la voiture, il reste 1 place libre au lieu de 2.
+- **FIX:** dans `exit()`, on fait `occupied--` quand la voiture sort.
+
+### 5. Sortie : un ticket sert plusieurs fois
+- **BUG:** `CarParkTest.ticketWorksOnlyOnce` : on peut ressortir avec le même ticket et la barrière s'ouvre une 2e fois.
+- **FIX:** dans `exit()`, si `ticket.isUsed()` on renvoie `false`.
+
+### 6. Montant dû : ce qui a déjà été payé n'est pas déduit
+- **BUG:** `CarParkTest.amountDueMinusAlreadyPaid` : on paie 4,80 € à 11h30, puis à 12h30 on doit encore 7,20 € au lieu de 2,40 €.
+- **FIX:** `amountDue()` renvoie le tarif moins `ticket.amountPaid()`, jamais en dessous de 0.
+
+### 7. Paiement refusé : le ticket est quand même payé
+- **BUG:** `CarParkTest.refusedPaymentTicketNotPaid` : la carte est refusée mais `ticket.isPaid()` vaut `true`.
+- **FIX:** si le terminal refuse, `pay()` renvoie `false` tout de suite, sans enregistrer le paiement.
+
+### 8. Rien à payer : le terminal est quand même appelé
+- **BUG:** `CarParkTest.nothingToPayNoTerminal` : pour un stationnement gratuit, le terminal est débité de 0 €.
+- **FIX:** on appelle le terminal seulement si le montant est supérieur à 0.
+
+### 9. Ticket perdu : mauvais forfait
+- **BUG:** `CarParkTest.lostTicketCosts25Euros` : le terminal est débité de 18,00 € (le plafond journalier) au lieu de 25,00 €.
+- **FIX:** `terminal.charge(Tariff.DAILY_CAP)` devient `terminal.charge(Tariff.LOST_TICKET)`.
+
+### 10. Tarif : 15 minutes pile ne sont pas gratuites
+- **BUG:** `TariffTest.exactly15MinutesIsFree` : de 10h00 à 10h15, le prix est de 2,40 € au lieu de 0.
+- **FIX:** la condition `stay.compareTo(FREE) < 0` devient `<= 0`.
+
+Corentin VYNCKE ESGI3 AL
