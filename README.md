@@ -42,4 +42,6 @@ Vous aurez besoin de :
 
 Certains bugs se voient en cliquant dans l'application, d'autres seulement avec un test. Ne vous arrêtez pas quand l'application « a l'air de marcher » : arrêtez-vous quand tous les bugs annoncés sont prouvés et corrigés.
 
+
+Dans chaque readme des projets, 10 bugs ont été relevés, avec leurs corrections..
 Corentin VYNCKE ESGI3 AL
